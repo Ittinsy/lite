@@ -86,18 +86,21 @@ function setPrefs(e) {
   fs.writeFileSync(f, JSON.stringify(j))
 }
 
+const uiLang = (e) => (e.uiLang === 'country' ? e.lang : 'en-US')
+
 function buildArgs(e) {
   const a = [
     `--user-data-dir=${profileOf(e.id)}`,
     `--profile-directory=${profileName(e.id)}`,
     `--fingerprint=${e.seed}`,
     '--fingerprint-brand=Chrome',
-    `--lang=${e.uiLang === 'country' ? e.lang : 'en-US'}`,
+    `--lang=${uiLang(e)}`,
     `--accept-lang=${e.lang},${e.lang.split('-')[0]}`,
     `--timezone=${e.timezone}`,
     '--no-first-run',
     '--no-default-browser-check',
   ]
+  if (!isWin) a.push('--fingerprint-platform=linux')
   if (e.cpu !== 'auto') a.push(`--fingerprint-hardware-concurrency=${e.cpu}`)
   if (e.gpu === 'off') a.push('--disable-gpu-fingerprint')
   if (e.voicesOff) a.push('--disable-speech-api')
@@ -170,7 +173,11 @@ ipcMain.handle('launch', (_e, id) => {
     return { error: 'Failed to write container settings: ' + err.message }
   }
 
-  const p = spawn(kernel, buildArgs(env), { stdio: 'ignore', detached: !isWin })
+  const p = spawn(kernel, buildArgs(env), {
+    stdio: 'ignore',
+    detached: !isWin,
+    env: { ...process.env, LANGUAGE: uiLang(env).replace('-', '_') },
+  })
   const finish = () => {
     if (running.get(id) === p) running.delete(id)
     pushState()
